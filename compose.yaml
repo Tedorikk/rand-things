@@ -1,0 +1,43 @@
+services:
+  app:
+    build: .
+    ports: ["8000:8000"]
+    environment:
+      APP_KEY: ${APP_KEY:?generate one with `cargo run -- key:generate --show`}
+      APP_URL: http://localhost:8000
+      DATABASE_URL: postgres://postgres:password@db/laravel
+    depends_on:
+      db: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
+
+  migrate:
+    build: .
+    command: ["rand-things", "migrate", "--force"]
+    environment:
+      APP_KEY: ${APP_KEY}
+      DATABASE_URL: postgres://postgres:password@db/laravel
+    depends_on:
+      db: { condition: service_healthy }
+
+  queue:
+    build: .
+    command: ["rand-things", "queue:work"]
+    environment:
+      APP_KEY: ${APP_KEY}
+      DATABASE_URL: postgres://postgres:password@db/laravel
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: laravel
+    volumes: [pgdata:/var/lib/postgresql]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 5s
+      retries: 10
+
+volumes:
+  pgdata:
